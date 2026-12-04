@@ -4,33 +4,42 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>彩票数学与数字五行选号工作台</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-page: #F4F6F9;
-      --bg-surface: #FFFFFF;
-      --bg-subtle: #EDF1F6;
-      --border-line: #DCE2EC;
-      --text-primary: #111827;
-      --text-muted: #4B5563;
-      --accent-blue: #1849A9;
-      --accent-blue-hover: #133A87;
-      --ball-red: #C62828;
-      --ball-blue: #1849A9;
+      --bg-page: #F6F4EF;
+      --bg-surface: #FCFBF8;
+      --bg-subtle: #EFECE4;
+      --bg-hover: #E8E4DA;
+      --border-line: #DFDAD0;
+      --border-strong: #C9C2B4;
+      --text-primary: #18181B;
+      --text-muted: #52525B;
+      --accent-blue: #1E4E8C;
+      --accent-blue-hover: #163B6B;
+      --ball-red: #C83228;
+      --ball-red-deep: #991B1B;
+      --ball-blue: #1E4E8C;
+      --ball-blue-deep: #143561;
       --status-good: #166534;
       --status-warn: #B45309;
 
-      /* 五行语义文字色 (均满足白底高对比度可读性) */
-      --wx-mu: #15803D;
+      /* 五行矿物语义色 (高对比度白底可读) */
+      --wx-mu: #166534;
       --wx-huo: #B91C1C;
-      --wx-tu: #92400E;
-      --wx-jin: #854D0E;
+      --wx-tu: #854D0E;
+      --wx-jin: #9A6700;
       --wx-shui: #1D4ED8;
 
-      --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-sans: "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-serif: "Noto Serif SC", "Songti SC", "STSong", Georgia, serif;
       --text-heading: 1.25rem;
       --text-body: 0.9375rem;
       --text-sm: 0.8125rem;
       --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px -12px rgba(24, 24, 27, 0.08);
     }
 
     * {
@@ -45,21 +54,29 @@
       line-height: 1.6;
       color: var(--text-primary);
       background-color: var(--bg-page);
+      background-image: radial-gradient(circle at 18% 0%, rgba(200, 50, 40, 0.035), transparent 42%),
+                        radial-gradient(circle at 86% 8%, rgba(30, 78, 140, 0.04), transparent 38%);
       font-variant-numeric: tabular-nums;
       -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 2px;
     }
 
     .topbar {
       position: sticky;
       top: 0;
       z-index: 30;
-      background-color: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(10px);
+      background-color: rgba(246, 244, 239, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border-line);
     }
 
     .topbar-inner {
-      max-width: 1140px;
+      max-width: 1160px;
       margin: 0 auto;
       padding: 14px 24px;
       display: flex;
@@ -69,18 +86,21 @@
     }
 
     .brand {
+      font-family: var(--font-serif);
       font-size: 1.375rem;
       font-weight: 700;
       letter-spacing: -0.02em;
       color: var(--text-primary);
+      white-space: nowrap;
     }
 
     .segmented {
       display: inline-flex;
       background-color: var(--bg-subtle);
       padding: 3px;
-      border-radius: 8px;
+      border-radius: 9px;
       border: 1px solid var(--border-line);
+      flex-shrink: 0;
     }
 
     .segmented label {
@@ -102,41 +122,49 @@
       font-weight: 600;
       color: var(--text-muted);
       border-radius: 6px;
-      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
     }
 
     .segmented input:checked + span {
       background-color: var(--bg-surface);
       color: var(--text-primary);
-      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.08);
+      box-shadow: 0 1px 3px rgba(24, 24, 27, 0.1);
+    }
+
+    .segmented input:focus-visible + span {
+      outline: 2px solid var(--accent-blue);
+      outline-offset: 1px;
     }
 
     .workspace {
-      max-width: 1140px;
+      max-width: 1160px;
       margin: 0 auto;
-      padding: 28px 24px 64px;
+      padding: 30px 24px 72px;
     }
 
     .intro-bar {
-      padding-bottom: 20px;
+      padding-bottom: 22px;
       border-bottom: 1px solid var(--border-line);
       display: flex;
       flex-wrap: wrap;
       align-items: flex-end;
       justify-content: space-between;
-      gap: 16px;
+      gap: 18px;
     }
 
     .intro-bar h1 {
-      font-size: clamp(1.625rem, 2.6vw, 2.125rem);
-      line-height: 1.22;
+      font-family: var(--font-serif);
+      font-size: clamp(1.625rem, 2.7vw, 2.25rem);
+      font-weight: 700;
+      line-height: 1.2;
       letter-spacing: -0.025em;
       margin-bottom: 8px;
+      color: var(--text-primary);
     }
 
     .intro-bar p {
       color: var(--text-muted);
-      max-width: 68ch;
+      max-width: 65ch;
       font-size: var(--text-body);
     }
 
@@ -148,10 +176,16 @@
 
     .mode-tabs {
       display: flex;
-      flex-wrap: wrap;
-      gap: 26px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+      gap: 28px;
       border-bottom: 1px solid var(--border-line);
-      margin-top: 18px;
+      margin-top: 16px;
+    }
+
+    .mode-tabs::-webkit-scrollbar {
+      display: none;
     }
 
     .mode-tab {
@@ -159,11 +193,12 @@
       background: none;
       border: none;
       border-bottom: 2px solid transparent;
-      padding: 12px 2px;
+      padding: 13px 2px;
       font-family: inherit;
       font-size: var(--text-body);
       font-weight: 600;
       color: var(--text-muted);
+      white-space: nowrap;
       cursor: pointer;
       transition: color 160ms var(--ease-out), border-color 160ms var(--ease-out);
     }
@@ -188,16 +223,17 @@
 
     .workbench-grid {
       display: grid;
-      grid-template-columns: 350px 1fr;
+      grid-template-columns: 356px 1fr;
       background-color: var(--bg-surface);
       border: 1px solid var(--border-line);
-      border-radius: 12px;
+      border-radius: 14px;
+      box-shadow: var(--shadow-card);
       overflow: hidden;
     }
 
     .controls-pane {
-      padding: 24px;
-      background-color: var(--bg-surface);
+      padding: 26px 24px;
+      background-color: #F9F7F2;
       border-right: 1px solid var(--border-line);
       display: flex;
       flex-direction: column;
@@ -205,15 +241,18 @@
     }
 
     .results-pane {
-      padding: 24px 28px;
+      padding: 26px 30px;
       background-color: var(--bg-surface);
+      min-width: 0;
     }
 
     h2 {
+      font-family: var(--font-serif);
       font-size: var(--text-heading);
       font-weight: 700;
       letter-spacing: -0.015em;
       line-height: 1.35;
+      color: var(--text-primary);
     }
 
     h3 {
@@ -237,64 +276,70 @@
     .field-hint {
       font-size: var(--text-sm);
       color: var(--text-muted);
+      line-height: 1.55;
     }
 
     select.clean-select,
     input.clean-input {
       width: 100%;
-      padding: 9px 12px;
+      padding: 10px 12px;
       font-family: inherit;
       font-size: var(--text-body);
       color: var(--text-primary);
       background-color: var(--bg-surface);
-      border: 1px solid var(--border-line);
+      border: 1px solid var(--border-strong);
       border-radius: 8px;
-      outline: none;
-      transition: border-color 160ms var(--ease-out);
+      transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
     }
 
     select.clean-select:focus,
     input.clean-input:focus {
+      outline: none;
       border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(30, 78, 140, 0.12);
     }
 
     .checkbox-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 11px;
     }
 
     .check-row {
       display: flex;
       align-items: flex-start;
-      gap: 9px;
+      gap: 10px;
       font-size: var(--text-sm);
       color: var(--text-primary);
+      line-height: 1.5;
       cursor: pointer;
     }
 
     .check-row input {
       margin-top: 3px;
       accent-color: var(--accent-blue);
+      flex-shrink: 0;
     }
 
     .primary-btn {
       appearance: none;
       width: 100%;
-      padding: 11px 18px;
+      padding: 12px 18px;
       font-family: inherit;
       font-size: var(--text-body);
       font-weight: 600;
       color: #FFFFFF;
       background-color: var(--accent-blue);
       border: none;
-      border-radius: 8px;
+      border-radius: 9px;
       cursor: pointer;
-      transition: background-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+      box-shadow: 0 2px 6px rgba(30, 78, 140, 0.22);
+      transition: background-color 160ms var(--ease-out), transform 140ms var(--ease-out), box-shadow 160ms var(--ease-out);
     }
 
     .primary-btn:hover {
       background-color: var(--accent-blue-hover);
+      box-shadow: 0 4px 10px rgba(30, 78, 140, 0.26);
     }
 
     .primary-btn:active {
@@ -303,6 +348,7 @@
 
     .results-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
       gap: 12px;
@@ -321,6 +367,11 @@
       cursor: pointer;
       text-decoration: underline;
       text-underline-offset: 3px;
+      transition: color 140ms var(--ease-out);
+    }
+
+    .text-action:hover {
+      color: var(--accent-blue-hover);
     }
 
     .ticket-list {
@@ -333,7 +384,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding: 15px 0;
+      padding: 16px 0;
       border-bottom: 1px solid var(--border-line);
     }
 
@@ -349,33 +400,34 @@
 
     .ticket-index {
       font-size: var(--text-sm);
+      font-weight: 600;
       color: var(--text-muted);
-      min-width: 48px;
+      min-width: 52px;
     }
 
     .balls-group {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 9px;
     }
 
     .ball-sep {
-      color: var(--text-muted);
+      color: var(--border-strong);
       padding: 0 3px;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .ball-unit {
       display: inline-flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
     }
 
     .ball {
-      width: 34px;
-      height: 34px;
+      width: 36px;
+      height: 36px;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
@@ -383,16 +435,19 @@
       font-size: var(--text-body);
       font-weight: 700;
       line-height: 1;
+      letter-spacing: -0.02em;
     }
 
     .ball.front {
-      background-color: var(--ball-red);
+      background: radial-gradient(circle at 32% 28%, #E14D43, var(--ball-red) 58%, var(--ball-red-deep));
       color: #FFFFFF;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.32), 0 2px 5px rgba(153, 27, 27, 0.25);
     }
 
     .ball.back {
-      background-color: var(--ball-blue);
+      background: radial-gradient(circle at 32% 28%, #346CB5, var(--ball-blue) 58%, var(--ball-blue-deep));
       color: #FFFFFF;
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.32), 0 2px 5px rgba(20, 53, 97, 0.25);
     }
 
     .wx-sub {
@@ -420,10 +475,11 @@
 
     /* 五行能量排盘摘要区 */
     .wx-board {
-      margin: 16px 0 8px;
-      padding: 16px 18px;
+      margin: 18px 0 10px;
+      padding: 18px 20px;
       background-color: var(--bg-subtle);
-      border-radius: 8px;
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -432,14 +488,14 @@
     .wx-energy-bars {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      gap: 10px;
-      padding-top: 6px;
+      gap: 12px;
+      padding: 6px 0;
     }
 
     .wx-meter-col {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
 
     .wx-meter-head {
@@ -450,15 +506,16 @@
     }
 
     .wx-track {
-      height: 6px;
-      background-color: #DCE2EC;
-      border-radius: 3px;
+      height: 7px;
+      background-color: #DCD6C8;
+      border-radius: 4px;
       overflow: hidden;
     }
 
     .wx-fill {
       height: 100%;
-      border-radius: 3px;
+      border-radius: 4px;
+      transition: width 240ms var(--ease-out);
     }
 
     .fill-木 { background-color: var(--wx-mu); }
@@ -468,10 +525,11 @@
     .fill-水 { background-color: var(--wx-shui); }
 
     .inline-backtest-bar {
-      margin-top: 16px;
-      padding: 14px 16px;
+      margin-top: 18px;
+      padding: 14px 18px;
       background-color: var(--bg-subtle);
-      border-radius: 8px;
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
       font-size: var(--text-sm);
       color: var(--text-primary);
       display: flex;
@@ -481,7 +539,7 @@
     }
 
     .picker-section {
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .picker-head {
@@ -499,16 +557,20 @@
 
     .pick-ball {
       appearance: none;
-      height: 34px;
-      border-radius: 6px;
-      border: 1px solid var(--border-line);
+      height: 36px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
       background-color: var(--bg-surface);
       color: var(--text-primary);
       font-family: inherit;
       font-size: var(--text-sm);
       font-weight: 600;
       cursor: pointer;
-      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+      transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out), border-color 140ms var(--ease-out), transform 120ms var(--ease-out);
+    }
+
+    .pick-ball:hover {
+      background-color: var(--bg-hover);
     }
 
     .pick-ball[aria-pressed="true"].front-choice {
@@ -527,9 +589,10 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 16px;
-      padding: 16px;
+      padding: 16px 18px;
       background-color: var(--bg-subtle);
-      border-radius: 8px;
+      border: 1px solid var(--border-line);
+      border-radius: 10px;
       margin: 16px 0;
     }
 
@@ -548,14 +611,14 @@
     .omission-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 6px;
-      margin-top: 12px;
+      gap: 7px;
+      margin-top: 14px;
     }
 
     .omission-cell {
-      padding: 8px 6px;
+      padding: 9px 6px;
       border: 1px solid var(--border-line);
-      border-radius: 6px;
+      border-radius: 8px;
       text-align: center;
       background-color: var(--bg-surface);
     }
@@ -573,8 +636,8 @@
     }
 
     .omission-cell.warm-sweet {
-      background-color: #F0FDF4;
-      border-color: #BBF7D0;
+      background-color: #ECFDF5;
+      border-color: #A7F3D0;
     }
 
     .omission-cell.cold-warn {
@@ -582,28 +645,37 @@
       border-color: #FECACA;
     }
 
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin-top: 12px;
+    }
+
     .data-table {
       width: 100%;
+      min-width: 580px;
       border-collapse: collapse;
-      margin-top: 12px;
       font-size: var(--text-sm);
     }
 
     .data-table th,
     .data-table td {
       text-align: left;
-      padding: 10px 8px;
+      padding: 11px 10px;
       border-bottom: 1px solid var(--border-line);
+      vertical-align: top;
     }
 
     .data-table th {
       font-weight: 600;
       color: var(--text-muted);
+      background-color: var(--bg-subtle);
     }
 
     .lower-stage {
-      margin-top: 40px;
-      padding-top: 32px;
+      margin-top: 44px;
+      padding-top: 34px;
       border-top: 1px solid var(--border-line);
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
@@ -614,15 +686,17 @@
     .audit-box {
       background-color: var(--bg-surface);
       border: 1px solid var(--border-line);
-      border-radius: 12px;
-      padding: 24px;
+      border-radius: 14px;
+      padding: 26px;
+      box-shadow: var(--shadow-card);
     }
 
     .audit-form {
       display: grid;
-      grid-template-columns: 1fr 186px;
+      grid-template-columns: 1fr 224px;
       gap: 12px;
       margin-top: 14px;
+      align-items: center;
     }
 
     .audit-result {
@@ -633,7 +707,7 @@
     }
 
     .editorial-notes h2 {
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
 
     .editorial-notes ul {
@@ -641,8 +715,9 @@
       color: var(--text-muted);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
       font-size: var(--text-body);
+      max-width: 65ch;
     }
 
     @media (max-width: 880px) {
@@ -678,15 +753,19 @@
     @media (max-width: 560px) {
       .topbar-inner {
         padding: 12px 16px;
+        gap: 10px;
       }
       .brand {
-        font-size: 1.125rem;
+        font-size: 1.0625rem;
       }
       .segmented span {
-        padding: 5px 10px;
+        padding: 5px 9px;
       }
       .workspace {
         padding: 20px 16px 48px;
+      }
+      .mode-tabs {
+        gap: 20px;
       }
       .controls-pane,
       .results-pane,
@@ -698,12 +777,12 @@
         gap: 8px;
       }
       .ball {
-        width: 30px;
-        height: 30px;
+        width: 32px;
+        height: 32px;
         font-size: var(--text-sm);
       }
       .balls-group {
-        gap: 5px;
+        gap: 6px;
       }
       .omission-grid {
         grid-template-columns: repeat(5, 1fr);
@@ -967,54 +1046,56 @@
           <div id="omissionFrontGrid" class="omission-grid"></div>
 
           <h3 style="margin-top: 28px;">历史重号与热门扎堆井喷实证档案（源自 2,956 期真实开奖数据）</h3>
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>期号与日期</th>
-                <th>开奖号码</th>
-                <th>头奖注数与单注奖金</th>
-                <th>扎堆缩水原因实证</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>26138 期 (2026-12-02)</td>
-                <td>05 06 08 17 19 + 06 08</td>
-                <td>22 注 / 280.9 万元</td>
-                <td>全小于 20 生日号叠加前后区双 06、08 吉利号</td>
-              </tr>
-              <tr>
-                <td>25089 期 (2025-08-06)</td>
-                <td>02 11 12 32 34 + 03 10</td>
-                <td>68 注 / 557.2 万元</td>
-                <td>前区与 23071 期完全重号，大批抄往期号守号党撞车</td>
-              </tr>
-              <tr>
-                <td>24046 期 (2024-04-24)</td>
-                <td>06 12 17 29 30 + 07 11</td>
-                <td>21 注 / 635.7 万元</td>
-                <td>与 13019 期 5+2 一字不差重开，由首次 1 注暴增至 21 注</td>
-              </tr>
-              <tr>
-                <td>22081 期 (2022-07-18)</td>
-                <td>05 10 19 31 32 + 09 10</td>
-                <td>35 注 / 587.1 万元</td>
-                <td>与 14076 期 5+2 完全重号，由首次 1 注独享暴增至 35 注</td>
-              </tr>
-              <tr>
-                <td>20042 期 (2020-05-27)</td>
-                <td>03 04 05 11 22 + 05 06</td>
-                <td>73 注 / 502.4 万元</td>
-                <td>三连号 03-04-05 叠加叠字对号 11、22 与后区连号</td>
-              </tr>
-              <tr>
-                <td>20045 期 (2020-06-03)</td>
-                <td>02 09 16 23 27 + 03 08</td>
-                <td>56 注 / 512.9 万元</td>
-                <td>选号单 7 列网格同一竖列连续涂卡 (02-09-16-23 差 7 等差)</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>期号与日期</th>
+                  <th>开奖号码</th>
+                  <th>头奖注数与单注奖金</th>
+                  <th>扎堆缩水原因实证</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>26138 期 (2026-12-02)</td>
+                  <td>05 06 08 17 19 + 06 08</td>
+                  <td>22 注 / 280.9 万元</td>
+                  <td>全小于 20 生日号叠加前后区双 06、08 吉利号</td>
+                </tr>
+                <tr>
+                  <td>25089 期 (2025-08-06)</td>
+                  <td>02 11 12 32 34 + 03 10</td>
+                  <td>68 注 / 557.2 万元</td>
+                  <td>前区与 23071 期完全重号，大批抄往期号守号党撞车</td>
+                </tr>
+                <tr>
+                  <td>24046 期 (2024-04-24)</td>
+                  <td>06 12 17 29 30 + 07 11</td>
+                  <td>21 注 / 635.7 万元</td>
+                  <td>与 13019 期 5+2 一字不差重开，由首次 1 注暴增至 21 注</td>
+                </tr>
+                <tr>
+                  <td>22081 期 (2022-07-18)</td>
+                  <td>05 10 19 31 32 + 09 10</td>
+                  <td>35 注 / 587.1 万元</td>
+                  <td>与 14076 期 5+2 完全重号，由首次 1 注独享暴增至 35 注</td>
+                </tr>
+                <tr>
+                  <td>20042 期 (2020-05-27)</td>
+                  <td>03 04 05 11 22 + 05 06</td>
+                  <td>73 注 / 502.4 万元</td>
+                  <td>三连号 03-04-05 叠加叠字对号 11、22 与后区连号</td>
+                </tr>
+                <tr>
+                  <td>20045 期 (2020-06-03)</td>
+                  <td>02 09 16 23 27 + 03 08</td>
+                  <td>56 注 / 512.9 万元</td>
+                  <td>选号单 7 列网格同一竖列连续涂卡 (02-09-16-23 差 7 等差)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
