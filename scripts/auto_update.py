@@ -92,8 +92,10 @@ def main():
         "ssqDraws": ssq_draws,
     }
 
-    target_html = ROOT_DIR / "index.html"
-    update_site_html(target_html, bundle)
+    for name in ("index.html", "fused.html"):
+        target_html = ROOT_DIR / name
+        if target_html.exists():
+            update_site_html(target_html, bundle)
     print(
         f"[{synced_at}] Synced OK: DLT={len(dlt_draws)} (latest {dlt_draws[-1][0]} {dlt_draws[-1][1]}), "
         f"SSQ={len(ssq_draws)} (latest {ssq_draws[-1][0]} {ssq_draws[-1][1]})"

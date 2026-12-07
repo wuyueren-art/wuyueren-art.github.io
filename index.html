@@ -800,7 +800,9 @@
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">彩票数学与五行选号台</div>
-      <div class="segmented" role="radiogroup" aria-label="选择彩种">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <a href="fused.html" class="text-action" style="text-decoration:none;">独立融合精选页(1-5注)</a>
+        <div class="segmented" role="radiogroup" aria-label="选择彩种">
         <label>
           <input type="radio" name="gameType" value="dlt" checked>
           <span>超级大乐透</span>
@@ -809,6 +811,7 @@
           <input type="radio" name="gameType" value="ssq">
           <span>福彩双色球</span>
         </label>
+        </div>
       </div>
     </div>
   </header>
@@ -826,14 +829,66 @@
     </section>
 
     <nav class="mode-tabs" role="tablist" aria-label="功能模式">
-      <button type="button" class="mode-tab" role="tab" id="tab-wx" aria-selected="true" aria-controls="panel-wx">数字五行生克推演</button>
+      <button type="button" class="mode-tab" role="tab" id="tab-fused" aria-selected="true" aria-controls="panel-fused">融合精选 (1-5注)</button>
+      <button type="button" class="mode-tab" role="tab" id="tab-wx" aria-selected="false" aria-controls="panel-wx">数字五行生克推演</button>
       <button type="button" class="mode-tab" role="tab" id="tab-anti" aria-selected="false" aria-controls="panel-anti">历史免疫反撞号选号</button>
       <button type="button" class="mode-tab" role="tab" id="tab-wheel" aria-selected="false" aria-controls="panel-wheel">旋转矩阵复式缩水</button>
       <button type="button" class="mode-tab" role="tab" id="tab-hist" aria-selected="false" aria-controls="panel-hist">历史库回测与冷热态势</button>
     </nav>
 
+    <!-- 融合精选模块：三法合一 1-5 注兼顾中小奖 -->
+    <section id="panel-fused" class="panel active" role="tabpanel" aria-labelledby="tab-fused">
+      <div class="workbench-grid">
+        <div class="controls-pane">
+          <h2>三法融合策略（兼顾中小奖）</h2>
+
+          <div class="field-group">
+            <label class="field-label" for="fusedCount">精选注数（限 1-5 注）</label>
+            <select id="fusedCount" class="clean-select">
+              <option value="1">1 注 (2 元)</option>
+              <option value="2">2 注 (4 元)</option>
+              <option value="3">3 注 (6 元)</option>
+              <option value="4">4 注 (8 元)</option>
+              <option value="5" selected>5 注 (10 元，单张黄金组合)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="fusedWxSys">五行数字口径</label>
+            <select id="fusedWxSys" class="clean-select">
+              <option value="hetu" selected>河图先天数（1/6水 2/7火 3/8木 4/9金 5/0土）</option>
+              <option value="tiangan">十天干序数（1/2木 3/4火 5/6土 7/8金 9/0水）</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="fusedWxMethod">五行推演法门</label>
+            <select id="fusedWxMethod" class="clean-select">
+              <option value="sheng" selected>旺气顺生法（泄旺生新，取主生用神）</option>
+              <option value="rebound">缺行回补法（寻上期缺行，取其印绶生扶）</option>
+              <option value="ke">过旺制衡法（克制极旺之行，求全局中和）</option>
+            </select>
+          </div>
+
+          <p class="field-hint">融合机制：第 1-2 注锚定 2 个温号五行胆码与防撞号形态冲击中奖；第 3-5 注正交扩面覆盖未用前区；全部 1-5 注后区/蓝球轮转零重复，最大化小奖保底率。</p>
+
+          <button type="button" id="btnGenerateFused" class="primary-btn">换一批三法融合精选</button>
+        </div>
+
+        <div class="results-pane">
+          <div class="results-header">
+            <h2>融合精选注单（1-5 注）</h2>
+            <button type="button" id="btnCopyFused" class="text-action">复制精选号码</button>
+          </div>
+          <div id="fusedSummaryBoard" class="wx-board" style="margin-bottom: 14px;"></div>
+          <ul id="fusedTicketList" class="ticket-list"></ul>
+          <div id="fusedQuickBacktest" class="inline-backtest-bar"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- 模式零：数字五行生克推演 (新增核心模块) -->
-    <section id="panel-wx" class="panel active" role="tabpanel" aria-labelledby="tab-wx">
+    <section id="panel-wx" class="panel" role="tabpanel" aria-labelledby="tab-wx">
       <div class="workbench-grid">
         <div class="controls-pane">
           <h2>五行口径与推演法门</h2>
@@ -930,6 +985,10 @@
                 <input type="checkbox" id="ruleNoAP" checked>
                 <span>排斥三连号、等差斜连、同尾扎堆与涂卡单竖列对称，多注正交分散</span>
               </label>
+              <label class="check-row">
+                <input type="checkbox" id="ruleMaxCover" checked>
+                <span>小奖最大覆盖（优先前区不重号 + 后区/蓝球轮转全分散，提升至少中一注概率）</span>
+              </label>
             </div>
           </div>
 
@@ -1015,6 +1074,7 @@
           <div class="field-group">
             <label class="field-label" for="btSource">选择待回测的注单</label>
             <select id="btSource" class="clean-select">
+              <option value="fused" selected>当前三法融合精选注单 (1-5注)</option>
               <option value="wx">当前数字五行推演注单</option>
               <option value="anti">当前反撞号推荐注单</option>
               <option value="wheel">当前旋转矩阵缩水注单</option>
@@ -1277,6 +1337,7 @@
     let currentGame = "dlt";
     let selectedFrontPool = new Set(GAMES.dlt.defaultPoolFront);
     let selectedBackPool = new Set(GAMES.dlt.defaultPoolBack);
+    let currentFusedTickets = [];
     let currentWxTickets = [];
     let currentAntiTickets = [];
     let currentWheelTickets = [];
@@ -1602,6 +1663,185 @@
       };
     }
 
+    function selectCoreDans(gameKey, plan, numDans = 2) {
+      const cfg = GAMES[gameKey];
+      const ctx = prepareHistory(gameKey);
+      const latestFront = ctx.latest ? new Set(ctx.latest[2]) : new Set();
+      const scored = [];
+      for (let b = 1; b <= cfg.frontMax; b++) {
+        const om = ctx.omission[b] || 0;
+        const omPen = (om >= 2 && om <= 11) ? 0 : (om === 0 ? 3.5 : (om >= 18 ? 4.0 : 1.5));
+        const wx = getBallWx(b, plan.sysKey);
+        const wxBonus = wx === plan.primaryUse ? -3.0 : (wx === plan.supportUse ? -1.8 : 0);
+        const highBonus = b >= 32 ? -1.2 : 0;
+        const latestPen = latestFront.has(b) ? 2.0 : 0;
+        const jitter = cryptoRandInt(100) / 100;
+        scored.push({ b, cost: omPen + wxBonus + highBonus + latestPen + jitter });
+      }
+      scored.sort((a, b) => a.cost - b.cost);
+      return scored.slice(0, numDans).map(x => x.b).sort((a, b) => a - b);
+    }
+
+    function generateFusedTickets() {
+      const cfg = GAMES[currentGame];
+      const ctx = prepareHistory(currentGame);
+      const count = Math.max(1, Math.min(5, parseInt(document.getElementById("fusedCount").value, 10) || 5));
+      const sysKey = document.getElementById("fusedWxSys").value;
+      const methodKey = document.getElementById("fusedWxMethod").value;
+
+      const plan = deduceNextWuxing(currentGame, sysKey, methodKey);
+      plan.sysKey = sysKey;
+      const dans = selectCoreDans(currentGame, plan, 2);
+
+      const frontUsage = new Array(cfg.frontMax + 1).fill(0);
+      const backUsage = new Array(cfg.backMax + 1).fill(0);
+      const usedBackPairs = new Set();
+      const totalBackCombos = cfg.backPick === 1 ? cfg.backMax : (cfg.backMax * (cfg.backMax - 1)) / 2;
+      const results = [];
+
+      for (let t = 0; t < count; t++) {
+        const isAnchor = count >= 2 && t < 2;
+        let best = null;
+        let bestCost = Infinity;
+        const availFrontPool = minUsageCandidatePool(frontUsage, cfg.frontMax, cfg.frontPick);
+        const hasHighInAvail = availFrontPool.some(x => x >= 32);
+
+        for (let iter = 0; iter < 3500; iter++) {
+          let front;
+          if (isAnchor) {
+            const pool = [];
+            for (let b = 1; b <= cfg.frontMax; b++) if (!dans.includes(b)) pool.push(b);
+            const chosen = dans.slice();
+            while (chosen.length < cfg.frontPick) {
+              const idx = cryptoRandInt(pool.length);
+              chosen.push(pool[idx]);
+              pool.splice(idx, 1);
+            }
+            front = chosen.sort((a, b) => a - b);
+          } else {
+            front = sampleFromMinUsage(frontUsage, cfg.frontMax, cfg.frontPick);
+          }
+
+          if ((isAnchor || hasHighInAvail) && !front.some(x => x >= 32)) continue;
+          if (hasThreeAP(front)) continue;
+          const histScan = scanHistoryOverlap(front, currentGame);
+          if (ctx.draws.length > 0 && histScan.maxHit >= cfg.frontPick - 1) continue;
+
+          const back = sampleFromMinUsage(backUsage, cfg.backMax, cfg.backPick);
+          const backKey = back.join(",");
+          if (usedBackPairs.has(backKey) && usedBackPairs.size < totalBackCombos) continue;
+
+          const evalRes = evaluateTicketFull(front, back, currentGame);
+          const wxMatch = front.filter(x => {
+            const w = getBallWx(x, sysKey);
+            return w === plan.primaryUse || w === plan.supportUse;
+          }).length;
+          const wxPen = Math.max(0, (isAnchor ? 3 : 2) - wxMatch) * 5.5;
+
+          let overlapPenalty = 0;
+          front.forEach(x => { if (!(isAnchor && dans.includes(x))) overlapPenalty += frontUsage[x] * 7.5; });
+          back.forEach(x => { overlapPenalty += backUsage[x] * 14; });
+
+          const totalCost = evalRes.score + wxPen + overlapPenalty + (cryptoRandInt(1000) / 10000);
+          if (totalCost < bestCost) {
+            bestCost = totalCost;
+            best = {
+              front,
+              back,
+              score: evalRes.score,
+              maxHistHit: evalRes.maxHistHit,
+              strengths: evalRes.strengths,
+              role: isAnchor ? "胆码主攻" : "扩面保底",
+              wxMatch,
+              sysKey
+            };
+          }
+        }
+
+        if (!best) {
+          const front = isAnchor
+            ? dans.concat(cryptoSample(cfg.frontMax, cfg.frontPick).filter(x => !dans.includes(x))).slice(0, cfg.frontPick).sort((a, b) => a - b)
+            : sampleFromMinUsage(frontUsage, cfg.frontMax, cfg.frontPick);
+          const back = sampleFromMinUsage(backUsage, cfg.backMax, cfg.backPick);
+          const evalRes = evaluateTicketFull(front, back, currentGame);
+          best = {
+            front,
+            back,
+            score: evalRes.score,
+            maxHistHit: evalRes.maxHistHit,
+            strengths: evalRes.strengths,
+            role: isAnchor ? "胆码主攻" : "扩面保底",
+            wxMatch: 0,
+            sysKey
+          };
+        }
+
+        results.push(best);
+        best.front.forEach(x => { frontUsage[x] += 1; });
+        best.back.forEach(x => { backUsage[x] += 1; });
+        usedBackPairs.add(best.back.join(","));
+      }
+
+      currentFusedTickets = results;
+      const uniqueFront = frontUsage.filter(v => v > 0).length;
+      const uniqueBack = backUsage.filter(v => v > 0).length;
+      renderFusedTickets(plan, dans, uniqueFront, uniqueBack, sysKey);
+    }
+
+    function renderFusedTickets(plan, dans, uniqueFront, uniqueBack, sysKey) {
+      const cfg = GAMES[currentGame];
+      const ctx = prepareHistory(currentGame);
+      const board = document.getElementById("fusedSummaryBoard");
+      const danHtml = dans.map(n => `${pad2(n)}(${getBallWx(n, sysKey)})`).join("、");
+      board.innerHTML = `
+        <div class="wx-board-head">
+          <div>
+            <strong>三法融合排盘：</strong>当期主用神 <span class="wx-pill wx-${plan.primaryUse}">${plan.primaryUse}</span>、辅用神 <span class="wx-pill wx-${plan.supportUse}">${plan.supportUse}</span>
+          </div>
+          <div class="wx-board-sub">温号五行胆码：<strong>${danHtml}</strong> ｜ 共覆盖 ${cfg.frontLabel} <strong>${uniqueFront}</strong> 球、${cfg.backLabel} <strong>${uniqueBack}</strong> 球</div>
+        </div>
+      `;
+
+      const list = document.getElementById("fusedTicketList");
+      list.innerHTML = "";
+      currentFusedTickets.forEach((item, idx) => {
+        const li = document.createElement("li");
+        li.className = "ticket-row";
+        const frontBalls = item.front.map(n => {
+          const w = getBallWx(n, sysKey);
+          return `<span class="ball front">${pad2(n)}<span class="wx-tag wx-${w}">${w}</span></span>`;
+        }).join("");
+        const backBalls = item.back.map(n => {
+          const w = getBallWx(n, sysKey);
+          return `<span class="ball back">${pad2(n)}<span class="wx-tag wx-${w}">${w}</span></span>`;
+        }).join("");
+        const summary = [item.role, `用神${item.wxMatch}球`, ...(item.strengths || []).slice(0, 2)].join("，");
+        li.innerHTML = `
+          <div class="ticket-left">
+            <span class="ticket-index">第 ${pad2(idx + 1)} 注</span>
+            <div class="balls-group">
+              ${frontBalls}
+              <span class="ball-sep">+</span>
+              ${backBalls}
+            </div>
+          </div>
+          <div class="ticket-meta">
+            <div>风险分 <strong>${item.score}</strong>（${ctx.draws.length} 期最高重 ${item.maxHistHit} 球）</div>
+            <div>${summary}</div>
+          </div>
+        `;
+        list.appendChild(li);
+      });
+
+      const bar = document.getElementById("fusedQuickBacktest");
+      const bt = runBacktestData(currentFusedTickets, currentGame, 0);
+      const smallWins = Object.entries(bt.tierCounts).map(([k, v]) => `${k} ${v}次`).join("、") || "暂无命中";
+      bar.innerHTML = `
+        <strong>全历史 ${bt.drawsCount} 期兑奖回测：</strong>
+        累计命中 ${bt.winEvents} 注次（返奖 ${bt.totalWinAmount.toLocaleString()} 元），奖级：${smallWins}。
+      `;
+    }
+
     function generateWxTickets() {
       const cfg = GAMES[currentGame];
       const ctx = prepareHistory(currentGame);
@@ -1787,6 +2027,50 @@
       });
     }
 
+    function sampleFromMinUsage(usageMap, maxNum, pick) {
+      const buckets = new Map();
+      for (let i = 1; i <= maxNum; i++) {
+        const u = usageMap[i] || 0;
+        if (!buckets.has(u)) buckets.set(u, []);
+        buckets.get(u).push(i);
+      }
+      const levels = Array.from(buckets.keys()).sort((a, b) => a - b);
+      const chosen = [];
+      let need = pick;
+      for (const lv of levels) {
+        const tier = buckets.get(lv).slice();
+        if (tier.length <= need) {
+          chosen.push(...tier);
+          need -= tier.length;
+          if (need === 0) break;
+        } else {
+          for (let k = 0; k < need; k++) {
+            const idx = cryptoRandInt(tier.length);
+            chosen.push(tier[idx]);
+            tier.splice(idx, 1);
+          }
+          break;
+        }
+      }
+      return chosen.sort((a, b) => a - b);
+    }
+
+    function minUsageCandidatePool(usageMap, maxNum, pick) {
+      const buckets = new Map();
+      for (let i = 1; i <= maxNum; i++) {
+        const u = usageMap[i] || 0;
+        if (!buckets.has(u)) buckets.set(u, []);
+        buckets.get(u).push(i);
+      }
+      const levels = Array.from(buckets.keys()).sort((a, b) => a - b);
+      const pool = [];
+      for (const lv of levels) {
+        pool.push(...buckets.get(lv));
+        if (pool.length >= pick) break;
+      }
+      return pool;
+    }
+
     // ==================== 模式一：反撞号独享选号 ====================
     function generateAntiTickets() {
       const cfg = GAMES[currentGame];
@@ -1796,18 +2080,25 @@
       const useMorph = document.getElementById("ruleMorphology").checked;
       const useHigh = document.getElementById("ruleHighAnchor").checked;
       const useNoAP = document.getElementById("ruleNoAP").checked;
+      const useMaxCover = document.getElementById("ruleMaxCover").checked;
 
-      const usedFront = new Set();
-      const usedBack = new Set();
+      const frontUsage = new Array(cfg.frontMax + 1).fill(0);
+      const backUsage = new Array(cfg.backMax + 1).fill(0);
+      const usedBackPairs = new Set();
+      const totalBackCombos = cfg.backPick === 1 ? cfg.backMax : (cfg.backMax * (cfg.backMax - 1)) / 2;
       const results = [];
 
       for (let t = 0; t < count; t++) {
         let best = null;
         let bestCost = Infinity;
+        const availFrontPool = useMaxCover ? minUsageCandidatePool(frontUsage, cfg.frontMax, cfg.frontPick) : null;
+        const hasHighInAvail = availFrontPool ? availFrontPool.some(x => x >= 32) : true;
 
         for (let iter = 0; iter < 4000; iter++) {
-          const front = cryptoSample(cfg.frontMax, cfg.frontPick);
-          if (useHigh && !front.some(x => x >= 32)) continue;
+          const front = useMaxCover
+            ? sampleFromMinUsage(frontUsage, cfg.frontMax, cfg.frontPick)
+            : cryptoSample(cfg.frontMax, cfg.frontPick);
+          if (useHigh && (!useMaxCover || hasHighInAvail) && !front.some(x => x >= 32)) continue;
           if (useNoAP && hasThreeAP(front)) continue;
 
           if (useMorph) {
@@ -1827,13 +2118,20 @@
             continue;
           }
 
-          const back = cryptoSample(cfg.backMax, cfg.backPick);
+          const back = useMaxCover
+            ? sampleFromMinUsage(backUsage, cfg.backMax, cfg.backPick)
+            : cryptoSample(cfg.backMax, cfg.backPick);
+          const backKey = back.join(",");
+          if (useMaxCover && usedBackPairs.has(backKey) && usedBackPairs.size < totalBackCombos) {
+            continue;
+          }
+
           const evalRes = evaluateTicketFull(front, back, currentGame);
 
           let overlapPenalty = 0;
-          if (useNoAP) {
-            front.forEach(x => { if (usedFront.has(x)) overlapPenalty += 7; });
-            back.forEach(x => { if (usedBack.has(x)) overlapPenalty += 8.5; });
+          if (useNoAP || useMaxCover) {
+            front.forEach(x => { overlapPenalty += frontUsage[x] * 7; });
+            back.forEach(x => { overlapPenalty += backUsage[x] * 12; });
           }
 
           const totalCost = evalRes.score + overlapPenalty + (cryptoRandInt(1000) / 10000);
@@ -1850,15 +2148,20 @@
         }
 
         if (!best) {
-          const front = cryptoSample(cfg.frontMax, cfg.frontPick);
-          const back = cryptoSample(cfg.backMax, cfg.backPick);
+          const front = useMaxCover
+            ? sampleFromMinUsage(frontUsage, cfg.frontMax, cfg.frontPick)
+            : cryptoSample(cfg.frontMax, cfg.frontPick);
+          const back = useMaxCover
+            ? sampleFromMinUsage(backUsage, cfg.backMax, cfg.backPick)
+            : cryptoSample(cfg.backMax, cfg.backPick);
           const evalRes = evaluateTicketFull(front, back, currentGame);
           best = { front, back, score: evalRes.score, maxHistHit: evalRes.maxHistHit, strengths: evalRes.strengths };
         }
 
         results.push(best);
-        best.front.forEach(x => usedFront.add(x));
-        best.back.forEach(x => usedBack.add(x));
+        best.front.forEach(x => { frontUsage[x] += 1; });
+        best.back.forEach(x => { backUsage[x] += 1; });
+        usedBackPairs.add(best.back.join(","));
       }
 
       currentAntiTickets = results;
@@ -2208,9 +2511,9 @@
     function runBacktestPanel() {
       const src = document.getElementById("btSource").value;
       const limit = parseInt(document.getElementById("btRange").value, 10);
-      const tickets = src === "wheel"
-        ? currentWheelTickets
-        : (src === "anti" ? currentAntiTickets : currentWxTickets);
+      const tickets = src === "fused"
+        ? currentFusedTickets
+        : (src === "wheel" ? currentWheelTickets : (src === "anti" ? currentAntiTickets : currentWxTickets));
       const bt = runBacktestData(tickets, currentGame, limit);
 
       const tierLines = Object.entries(bt.tierCounts)
@@ -2318,6 +2621,7 @@
       }
       document.getElementById("auditInput").value = presetSel.value;
 
+      generateFusedTickets();
       generateWxTickets();
       generateAntiTickets();
       renderWheelPickers();
@@ -2362,6 +2666,7 @@
     });
 
     const tabs = [
+      { tab: document.getElementById("tab-fused"), panel: document.getElementById("panel-fused") },
       { tab: document.getElementById("tab-wx"), panel: document.getElementById("panel-wx") },
       { tab: document.getElementById("tab-anti"), panel: document.getElementById("panel-anti") },
       { tab: document.getElementById("tab-wheel"), panel: document.getElementById("panel-wheel") },
@@ -2378,6 +2683,14 @@
       });
     });
 
+    document.getElementById("btnGenerateFused").addEventListener("click", generateFusedTickets);
+    document.getElementById("fusedCount").addEventListener("change", generateFusedTickets);
+    document.getElementById("fusedWxSys").addEventListener("change", generateFusedTickets);
+    document.getElementById("fusedWxMethod").addEventListener("change", generateFusedTickets);
+    document.getElementById("btnCopyFused").addEventListener("click", function () {
+      copyTickets(currentFusedTickets, this, true);
+    });
+
     document.getElementById("btnGenerateWx").addEventListener("click", generateWxTickets);
     document.getElementById("wxTicketCount").addEventListener("change", generateWxTickets);
     document.getElementById("wxSystem").addEventListener("change", () => {
@@ -2390,7 +2703,7 @@
 
     document.getElementById("btnGenerateAnti").addEventListener("click", generateAntiTickets);
     document.getElementById("ticketCount").addEventListener("change", generateAntiTickets);
-    ["ruleHistoryShield", "ruleMorphology", "ruleHighAnchor", "ruleNoAP"].forEach(id => {
+    ["ruleHistoryShield", "ruleMorphology", "ruleHighAnchor", "ruleNoAP", "ruleMaxCover"].forEach(id => {
       document.getElementById(id).addEventListener("change", generateAntiTickets);
     });
 
