@@ -9,21 +9,30 @@ import json
 import pathlib
 import re
 import statistics
+import time
 import urllib.request
 
 ROOT_DIR = pathlib.Path(__file__).resolve().parent.parent
 
 
-def fetch_html(url: str) -> str:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
-            "Accept-Language": "zh-CN,zh;q=0.9",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return resp.read().decode("gbk", errors="ignore")
+def fetch_html(url: str, retries: int = 3) -> str:
+    last_err = None
+    for attempt in range(retries):
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+                    "Accept-Language": "zh-CN,zh;q=0.9",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.read().decode("gbk", errors="ignore")
+        except Exception as e:
+            last_err = e
+            if attempt < retries - 1:
+                time.sleep(1.5 * (2 ** attempt))
+    raise RuntimeError(f"抓取失败 {url}: {last_err}")
 
 
 def parse_dlt(text: str):

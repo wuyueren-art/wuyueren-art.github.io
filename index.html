@@ -1264,59 +1264,63 @@
       const frontMasksLo = new Uint32Array(n);
       const frontMasksHi = new Uint32Array(n);
 
+      const omission = {};
+      const recent100 = {};
+      const avgWinners = {};
+      const backAvgWinners = {};
+      const backOmission = {};
+
+      const fLastIdx = new Int32Array(cfg.frontMax + 1).fill(-1);
+      const fR100 = new Int32Array(cfg.frontMax + 1);
+      const fWSum = new Float64Array(cfg.frontMax + 1);
+      const fWCnt = new Int32Array(cfg.frontMax + 1);
+
+      const bLastIdx = new Int32Array(cfg.backMax + 1).fill(-1);
+      const bWSum = new Float64Array(cfg.backMax + 1);
+      const bWCnt = new Int32Array(cfg.backMax + 1);
+
+      const r100Start = Math.max(0, n - 100);
       for (let i = 0; i < n; i++) {
+        const row = raw[i];
+        const f = row[2];
+        const bk = row[3];
+        const isModernWinner = row[0] >= "19019" && row[4] > 0;
+        const w = row[4];
+        const inR100 = i >= r100Start;
+
         let lo = 0, hi = 0;
-        const f = raw[i][2];
         for (let j = 0; j < f.length; j++) {
           const b = f[j];
           if (b <= 31) lo |= (1 << b);
           else hi |= (1 << (b - 32));
+          fLastIdx[b] = i;
+          if (inR100) fR100[b]++;
+          if (isModernWinner) {
+            fWSum[b] += w;
+            fWCnt[b]++;
+          }
         }
         frontMasksLo[i] = lo;
         frontMasksHi[i] = hi;
+
+        for (let j = 0; j < bk.length; j++) {
+          const b = bk[j];
+          bLastIdx[b] = i;
+          if (isModernWinner) {
+            bWSum[b] += w;
+            bWCnt[b]++;
+          }
+        }
       }
 
-      const omission = {}, recent100 = {}, avgWinners = {};
       for (let b = 1; b <= cfg.frontMax; b++) {
-        let om = 0;
-        for (let i = n - 1; i >= 0; i--) {
-          if (raw[i][2].includes(b)) break;
-          om++;
-        }
-        omission[b] = om;
-        let r100 = 0;
-        for (let i = Math.max(0, n - 100); i < n; i++) {
-          if (raw[i][2].includes(b)) r100++;
-        }
-        recent100[b] = r100;
-
-        let wSum = 0, wCnt = 0;
-        for (let i = 0; i < n; i++) {
-          if (raw[i][0] >= "19019" && raw[i][4] > 0 && raw[i][2].includes(b)) {
-            wSum += raw[i][4];
-            wCnt++;
-          }
-        }
-        avgWinners[b] = wCnt ? +(wSum / wCnt).toFixed(2) : 6.0;
+        omission[b] = fLastIdx[b] >= 0 ? (n - 1 - fLastIdx[b]) : n;
+        recent100[b] = fR100[b];
+        avgWinners[b] = fWCnt[b] ? +(fWSum[b] / fWCnt[b]).toFixed(2) : 6.0;
       }
-
-      const backAvgWinners = {}, backOmission = {};
       for (let b = 1; b <= cfg.backMax; b++) {
-        let om = 0;
-        for (let i = n - 1; i >= 0; i--) {
-          if (raw[i][3].includes(b)) break;
-          om++;
-        }
-        backOmission[b] = om;
-
-        let wSum = 0, wCnt = 0;
-        for (let i = 0; i < n; i++) {
-          if (raw[i][0] >= "19019" && raw[i][4] > 0 && raw[i][3].includes(b)) {
-            wSum += raw[i][4];
-            wCnt++;
-          }
-        }
-        backAvgWinners[b] = wCnt ? +(wSum / wCnt).toFixed(2) : 6.0;
+        backOmission[b] = bLastIdx[b] >= 0 ? (n - 1 - bLastIdx[b]) : n;
+        backAvgWinners[b] = bWCnt[b] ? +(bWSum[b] / bWCnt[b]).toFixed(2) : 6.0;
       }
 
       precomputed[gameKey] = {
@@ -1394,7 +1398,7 @@
       return false;
     }
 
-    function scanHistoryOverlap(front, gameKey) {
+    function scanHistoryOverlap(front, gameKey, earlyExitHit) {
       const ctx = prepareHistory(gameKey);
       const n = ctx.draws.length;
       if (!n) return { maxHit: 0, matchedIssues: [] };
@@ -1408,8 +1412,13 @@
 
       let maxHit = 0;
       const matchedIssues = [];
+      const masksLo = ctx.frontMasksLo;
+      const masksHi = ctx.frontMasksHi;
       for (let i = 0; i < n; i++) {
-        const hit = popcount32(lo & ctx.frontMasksLo[i]) + popcount32(hi & ctx.frontMasksHi[i]);
+        const hit = popcount32(lo & masksLo[i]) + popcount32(hi & masksHi[i]);
+        if (earlyExitHit && hit >= earlyExitHit) {
+          return { maxHit: hit, matchedIssues: [ctx.draws[i]] };
+        }
         if (hit > maxHit) {
           maxHit = hit;
           matchedIssues.length = 0;
@@ -1540,7 +1549,7 @@
       return chosen.sort((a, b) => a - b);
     }
 
-    function evaluateTicketFull(front, back, gameKey) {
+    function evaluateTicketFull(front, back, gameKey, precomputedHistScan) {
       const cfg = GAMES[gameKey];
       const ctx = prepareHistory(gameKey);
       const k = front.length;
@@ -1621,7 +1630,7 @@
         reasons.push("跨度偏离历史核心带");
       }
 
-      const histScan = scanHistoryOverlap(front, gameKey);
+      const histScan = precomputedHistScan || scanHistoryOverlap(front, gameKey);
       if (histScan.maxHit >= k) {
         score += 85;
         reasons.push("与往期头奖前区完全重号");
@@ -1724,14 +1733,14 @@
 
           if ((isAnchor || hasHighInAvail) && !front.some(x => x >= 32)) continue;
           if (hasThreeAP(front)) continue;
-          const histScan = scanHistoryOverlap(front, currentGame);
+          const histScan = scanHistoryOverlap(front, currentGame, cfg.frontPick - 1);
           if (ctx.draws.length > 0 && histScan.maxHit >= cfg.frontPick - 1) continue;
 
           const back = sampleFromMinUsage(backUsage, cfg.backMax, cfg.backPick);
           const backKey = back.join(",");
           if (usedBackPairs.has(backKey) && usedBackPairs.size < totalBackCombos) continue;
 
-          const evalRes = evaluateTicketFull(front, back, currentGame);
+          const evalRes = evaluateTicketFull(front, back, currentGame, histScan);
           const wxMatch = front.filter(x => {
             const w = getBallWx(x, sysKey);
             return w === plan.primaryUse || w === plan.supportUse;
@@ -1877,11 +1886,12 @@
 
         for (let iter = 0; iter < 3500; iter++) {
           const front = sampleFromWxBuckets(cfg.frontMax, slots, sysKey);
+          let wxScan = null;
           if (guardHist) {
             if (!front.some(x => x >= 32)) continue;
             if (hasThreeAP(front)) continue;
-            const scan = scanHistoryOverlap(front, currentGame);
-            if (ctx.draws.length > 0 && scan.maxHit >= cfg.frontPick - 1) continue;
+            wxScan = scanHistoryOverlap(front, currentGame, cfg.frontPick - 1);
+            if (ctx.draws.length > 0 && wxScan.maxHit >= cfg.frontPick - 1) continue;
           }
 
           let back;
@@ -1898,7 +1908,7 @@
             back = cryptoSample(cfg.backMax, cfg.backPick);
           }
 
-          const evalRes = evaluateTicketFull(front, back, currentGame);
+          const evalRes = evaluateTicketFull(front, back, currentGame, wxScan);
           let overlapPenalty = 0;
           front.forEach(x => { if (usedFront.has(x)) overlapPenalty += 7; });
           back.forEach(x => { if (usedBack.has(x)) overlapPenalty += 8; });
@@ -2113,7 +2123,9 @@
             }
           }
 
-          const histScan = scanHistoryOverlap(front, currentGame);
+          const histScan = useHistShield
+            ? scanHistoryOverlap(front, currentGame, cfg.frontPick - 1)
+            : scanHistoryOverlap(front, currentGame);
           if (useHistShield && ctx.draws.length > 0 && histScan.maxHit >= cfg.frontPick - 1) {
             continue;
           }
@@ -2126,7 +2138,7 @@
             continue;
           }
 
-          const evalRes = evaluateTicketFull(front, back, currentGame);
+          const evalRes = evaluateTicketFull(front, back, currentGame, histScan);
 
           let overlapPenalty = 0;
           if (useNoAP || useMaxCover) {
@@ -2291,6 +2303,8 @@
 
     function runGreedyWheel(poolArr, k, t) {
       const sorted = poolArr.slice().sort((a, b) => a - b);
+      const posMap = new Int32Array(64);
+      for (let i = 0; i < sorted.length; i++) posMap[sorted[i]] = i;
       const allTuples = combinations(sorted, k);
       const n = allTuples.length;
       const words = Math.ceil(n / 32);
@@ -2298,22 +2312,20 @@
 
       for (let i = 0; i < n; i++) {
         let mask = 0;
-        for (let j = 0; j < k; j++) {
-          mask |= (1 << sorted.indexOf(allTuples[i][j]));
-        }
+        const tup = allTuples[i];
+        for (let j = 0; j < k; j++) mask |= (1 << posMap[tup[j]]);
         tupleBit[i] = mask;
       }
 
-      const coverMatrix = new Array(n);
+      const coverFlat = new Uint32Array(n * words);
       for (let i = 0; i < n; i++) {
-        const row = new Uint32Array(words);
         const mA = tupleBit[i];
+        const base = i * words;
         for (let j = 0; j < n; j++) {
           if (popcount32(mA & tupleBit[j]) >= t) {
-            row[j >>> 5] |= (1 << (j & 31));
+            coverFlat[base + (j >>> 5)] |= (1 << (j & 31));
           }
         }
-        coverMatrix[i] = row;
       }
 
       const uncovered = new Uint32Array(words);
@@ -2325,9 +2337,9 @@
       while (remaining > 0) {
         let bestGain = -1, ties = [];
         for (let i = 0; i < n; i++) {
-          const row = coverMatrix[i];
+          const base = i * words;
           let gain = 0;
-          for (let w = 0; w < words; w++) gain += popcount32(row[w] & uncovered[w]);
+          for (let w = 0; w < words; w++) gain += popcount32(coverFlat[base + w] & uncovered[w]);
           if (gain > bestGain) {
             bestGain = gain;
             ties = [i];
@@ -2337,10 +2349,10 @@
         }
         const pick = ties[cryptoRandInt(ties.length)];
         chosen.push(pick);
-        const chosenRow = coverMatrix[pick];
+        const chosenBase = pick * words;
         remaining = 0;
         for (let w = 0; w < words; w++) {
-          uncovered[w] &= ~chosenRow[w];
+          uncovered[w] &= ~coverFlat[chosenBase + w];
           remaining += popcount32(uncovered[w]);
         }
       }
