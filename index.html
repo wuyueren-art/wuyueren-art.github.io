@@ -1035,6 +1035,18 @@
             <span class="field-hint">只要当期开奖球全部落在所选号码池内，经本地全组合穷举 100% 保证至少一注达到保底命中数。</span>
           </div>
 
+          <div class="field-group">
+            <label class="field-label" for="wheelBudgetSelect">单期预算上限</label>
+            <select id="wheelBudgetSelect" class="clean-select">
+              <option value="0" selected>不限预算（追求 100% 理论覆盖）</option>
+              <option value="10">10 元以内（最多 5 注）</option>
+              <option value="20">20 元以内（最多 10 注）</option>
+              <option value="50">50 元以内（最多 25 注）</option>
+              <option value="100">100 元以内（最多 50 注）</option>
+            </select>
+            <span class="field-hint">设定预算上限后，系统优先保留覆盖增益最高的注单，并如实计算预算内的实际覆盖率与回本门槛。</span>
+          </div>
+
           <button type="button" id="btnRunWheel" class="primary-btn">计算旋转矩阵缩水单</button>
         </div>
 
@@ -1060,6 +1072,7 @@
           </dl>
 
           <p id="wheelExplain" class="field-hint" style="margin-bottom: 12px;"></p>
+          <div id="wheelCoverageBox" class="table-scroll" style="margin-bottom: 16px;"></div>
           <ul id="wheelTicketList" class="ticket-list"></ul>
         </div>
       </div>
@@ -2242,12 +2255,15 @@
       const tierCounts = {};
       let totalWinAmount = 0;
       let winEvents = 0;
+      let breakEvenDraws = 0;
+      const drawCost = tickets.length * 2;
       const recentHits = [];
 
       for (let i = slice.length - 1; i >= 0; i--) {
         const d = slice[i];
         const fSet = new Set(d[2]);
         const bSet = new Set(d[3]);
+        let drawWin = 0;
         for (let t = 0; t < tickets.length; t++) {
           const tk = tickets[t];
           let fh = 0, bh = 0;
@@ -2257,18 +2273,25 @@
           if (res) {
             tierCounts[res[0]] = (tierCounts[res[0]] || 0) + 1;
             totalWinAmount += res[1];
+            drawWin += res[1];
             winEvents++;
             if (recentHits.length < 5) {
               recentHits.push({ issue: d[0], date: d[1], tier: res[0], prize: res[1], fh, bh, ticketIdx: t + 1 });
             }
           }
         }
+        if (drawCost > 0 && drawWin >= drawCost) breakEvenDraws++;
       }
 
+      const totalCost = slice.length * drawCost;
       return {
         drawsCount: slice.length,
-        totalCost: slice.length * tickets.length * 2,
+        totalCost,
         totalWinAmount,
+        netProfit: totalWinAmount - totalCost,
+        roiPct: totalCost > 0 ? ((totalWinAmount / totalCost) * 100).toFixed(1) : "0.0",
+        breakEvenDraws,
+        breakEvenRate: slice.length > 0 ? ((breakEvenDraws / slice.length) * 100).toFixed(2) : "0.00",
         winEvents,
         tierCounts,
         recentHits
@@ -2301,7 +2324,7 @@
       return res;
     }
 
-    function runGreedyWheel(poolArr, k, t) {
+    function runGreedyWheel(poolArr, k, t, maxTickets = 0) {
       const sorted = poolArr.slice().sort((a, b) => a - b);
       const posMap = new Int32Array(64);
       for (let i = 0; i < sorted.length; i++) posMap[sorted[i]] = i;
@@ -2334,7 +2357,7 @@
 
       let remaining = n;
       const chosen = [];
-      while (remaining > 0) {
+      while (remaining > 0 && (maxTickets <= 0 || chosen.length < maxTickets)) {
         let bestGain = -1, ties = [];
         for (let i = 0; i < n; i++) {
           const base = i * words;
@@ -2443,13 +2466,55 @@
       computeWheelTickets();
     }
 
+    function analyzeWheelCoverage(tickets, fArr, gameKey) {
+      const cfg = GAMES[gameKey];
+      const allDraws = combinations(fArr, cfg.frontPick);
+      const backScenarios = gameKey === "dlt" ? [0, 1, 2] : [0, 1];
+      const cost = tickets.length * 2;
+      const ticketSets = tickets.map(tk => new Set(tk.front));
+
+      return backScenarios.map(bHit => {
+        let minWin = Infinity;
+        let maxWin = 0;
+        let coverDraws = 0;
+
+        for (let i = 0; i < allDraws.length; i++) {
+          const draw = allDraws[i];
+          let drawWin = 0;
+          for (let t = 0; t < ticketSets.length; t++) {
+            let fh = 0;
+            const s = ticketSets[t];
+            for (let k = 0; k < draw.length; k++) {
+              if (s.has(draw[k])) fh++;
+            }
+            const res = judgePrize(gameKey, fh, bHit, 0, 0);
+            if (res) drawWin += res[1];
+          }
+          if (drawWin < minWin) minWin = drawWin;
+          if (drawWin > maxWin) maxWin = drawWin;
+          if (drawWin >= cost) coverDraws++;
+        }
+
+        if (minWin === Infinity) minWin = 0;
+        return {
+          bHit,
+          minWin,
+          maxWin,
+          coverRate: allDraws.length > 0 ? ((coverDraws / allDraws.length) * 100).toFixed(1) : "0.0",
+          minRoi: cost > 0 ? ((minWin / cost) * 100).toFixed(0) : "0"
+        };
+      });
+    }
+
     function computeWheelTickets() {
       const cfg = GAMES[currentGame];
       const fArr = Array.from(selectedFrontPool).sort((a, b) => a - b);
       const bArr = Array.from(selectedBackPool).sort((a, b) => a - b);
       const guaranteeT = parseInt(document.getElementById("guaranteeSelect").value, 10);
+      const budgetYuan = parseInt(document.getElementById("wheelBudgetSelect").value, 10) || 0;
+      const maxTickets = budgetYuan > 0 ? Math.floor(budgetYuan / 2) : 0;
 
-      const { wheeledFronts, fullFrontCount, passed, totalVerify } = runGreedyWheel(fArr, cfg.frontPick, guaranteeT);
+      const { wheeledFronts, fullFrontCount, passed, totalVerify } = runGreedyWheel(fArr, cfg.frontPick, guaranteeT, maxTickets);
       const backCombos = combinations(bArr, cfg.backPick);
       const fullTicketsCount = fullFrontCount * backCombos.length;
 
@@ -2459,13 +2524,41 @@
       });
       currentWheelTickets = tickets;
 
+      const cost = tickets.length * 2;
       const savedPct = Math.max(0, ((1 - tickets.length / fullTicketsCount) * 100)).toFixed(1);
+      const coverPct = totalVerify > 0 ? ((passed / totalVerify) * 100).toFixed(1) : "0.0";
       document.getElementById("statFullCost").textContent = `${fullTicketsCount * 2} 元 (${fullTicketsCount} 注)`;
-      document.getElementById("statWheelCost").textContent = `${tickets.length * 2} 元 (${tickets.length} 注)`;
-      document.getElementById("statVerify").textContent = `${passed}/${totalVerify} (省 ${savedPct}%)`;
+      document.getElementById("statWheelCost").textContent = `${cost} 元 (${tickets.length} 注)`;
+      document.getElementById("statVerify").textContent = `${passed}/${totalVerify} (${coverPct}% · 省 ${savedPct}%)`;
 
-      document.getElementById("wheelExplain").textContent =
-        `已在本地穷举全部 ${totalVerify} 种${cfg.frontLabel}开奖落入所选 ${fArr.length} 码池的情形：100% 保证至少一注命中不少于 ${guaranteeT} 个${cfg.frontLabel}号。`;
+      document.getElementById("wheelExplain").textContent = maxTickets > 0
+        ? `已按单期 ${budgetYuan} 元预算截断为 ${tickets.length} 注：在所选 ${fArr.length} 码池的全部 ${totalVerify} 种${cfg.frontLabel}开奖情形中，覆盖 ${passed} 种 (${coverPct}%) 达到至少命中 ${guaranteeT} 球。`
+        : `已在本地穷举全部 ${totalVerify} 种${cfg.frontLabel}开奖落入所选 ${fArr.length} 码池的情形：100% 保证至少一注命中不少于 ${guaranteeT} 个${cfg.frontLabel}号。`;
+
+      const covRows = analyzeWheelCoverage(tickets, fArr, currentGame).map(r => {
+        const status = r.minWin >= cost ? "保底回本" : (r.maxWin >= cost ? "部分情形可回本" : "未能覆盖成本");
+        return `
+          <tr>
+            <td>${cfg.frontLabel}全落入池 + ${cfg.backLabel}中 ${r.bHit} 球</td>
+            <td>${r.minWin.toLocaleString()} 元</td>
+            <td>${r.maxWin.toLocaleString()} 元</td>
+            <td>${r.coverRate}% (${status})</td>
+          </tr>
+        `;
+      }).join("");
+      document.getElementById("wheelCoverageBox").innerHTML = `
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>假设开奖情景（当期成本 ${cost} 元）</th>
+              <th>保底总奖金</th>
+              <th>最高总奖金</th>
+              <th>回本覆盖率</th>
+            </tr>
+          </thead>
+          <tbody>${covRows}</tbody>
+        </table>
+      `;
 
       const list = document.getElementById("wheelTicketList");
       list.innerHTML = "";
@@ -2536,10 +2629,12 @@
         .map(h => `<div>第 ${h.issue} 期 (${h.date})：第 ${pad2(h.ticketIdx)} 注中 ${h.tier} (${h.fh}+${h.bh})</div>`)
         .join("");
 
+      const netSign = bt.netProfit >= 0 ? "+" : "";
       document.getElementById("btSummaryBox").innerHTML = `
-        <div><strong>回测范围：</strong>${bt.drawsCount} 期真实开奖 × 每期 ${tickets.length} 注</div>
+        <div><strong>回测范围：</strong>${bt.drawsCount} 期真实开奖 × 每期 ${tickets.length} 注（单期成本 ${tickets.length * 2} 元）</div>
         <div style="margin-top:4px;"><strong>模拟总投入：</strong>${bt.totalCost.toLocaleString()} 元</div>
-        <div style="margin-top:4px;"><strong>历史累计返奖：</strong>${bt.totalWinAmount.toLocaleString()} 元（共中奖 ${bt.winEvents} 次）</div>
+        <div style="margin-top:4px;"><strong>历史累计返奖：</strong>${bt.totalWinAmount.toLocaleString()} 元（返奖率 ${bt.roiPct}%，净盈亏 ${netSign}${bt.netProfit.toLocaleString()} 元）</div>
+        <div style="margin-top:4px;"><strong>单期覆盖成本：</strong>${bt.breakEvenDraws} / ${bt.drawsCount} 期回本（占比 ${bt.breakEvenRate}%，共中奖 ${bt.winEvents} 次）</div>
         <div style="margin-top:10px; font-weight:600;">各奖级命中统计：</div>
         <div style="margin-top:4px; color:var(--text-muted);">${tierLines}</div>
         ${recentLines ? `<div style="margin-top:10px; font-weight:600;">最近真实命中期次：</div><div style="margin-top:4px; color:var(--text-muted);">${recentLines}</div>` : ""}
@@ -2721,6 +2816,7 @@
 
     document.getElementById("btnRunWheel").addEventListener("click", computeWheelTickets);
     document.getElementById("guaranteeSelect").addEventListener("change", computeWheelTickets);
+    document.getElementById("wheelBudgetSelect").addEventListener("change", computeWheelTickets);
     document.getElementById("btnSmartPool").addEventListener("click", fillSmartHistoricalPool);
 
     document.getElementById("btnRunBacktest").addEventListener("click", runBacktestPanel);
